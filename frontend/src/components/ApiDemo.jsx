@@ -7,97 +7,101 @@ const ApiDemo = () => {
   const [error, setError] = useState(null);
   const [apiStatus, setApiStatus] = useState('unknown');
 
-  // Test API connection on component mount
+  // Check API health on mount
   useEffect(() => {
-    const testConnection = async () => {
+    const checkApiHealth = async () => {
       try {
         const health = await apiService.healthCheck();
         setApiStatus('connected');
         console.log('API Health:', health);
-        
-        // Check MongoDB status
+
         if (health.mongodb) {
-          if (health.mongodb.connected) {
-            console.log('MongoDB is connected');
-          } else {
-            console.log('MongoDB is not connected:', health.mongodb.status);
-          }
+          console.log(
+            health.mongodb.connected
+              ? 'MongoDB is connected'
+              : `MongoDB is not connected: ${health.mongodb.status}`
+          );
         }
       } catch (err) {
         setApiStatus('disconnected');
         console.error('API Health check failed:', err);
       }
     };
-    testConnection();
+
+    checkApiHealth();
   }, []);
 
-  // Fetch users using axios service
+  // Fetch users using apiService
   const fetchUsersWithService = async () => {
     setLoading(true);
     setError(null);
     try {
-      const usersData = await apiService.getUsers();
-      setUsers(usersData);
-      console.log('Users fetched with service:', usersData);
+      const data = await apiService.getUsers();
+      setUsers(data);
+      console.log('Users fetched with service:', data);
     } catch (err) {
-      setError('Failed to fetch users with service');
-      console.error('Service error:', err);
+      setError('Failed to fetch users (Axios service)');
+      console.error(err);
     } finally {
       setLoading(false);
     }
   };
 
-  // Fetch users using direct fetch (as requested)
+  // Fetch users using fetchUsers function
   const fetchUsersWithFetch = async () => {
     setLoading(true);
     setError(null);
     try {
-      const usersData = await fetchUsers();
-      setUsers(usersData);
+      const data = await fetchUsers();
+      setUsers(data);
     } catch (err) {
-      setError('Failed to fetch users with fetch');
-      console.error('Fetch error:', err);
+      setError('Failed to fetch users (fetch)');
+      console.error(err);
     } finally {
       setLoading(false);
     }
   };
 
-  // Test direct fetch call as shown in your example
+  // Direct fetch test
   const testDirectFetch = () => {
-    fetch("http://localhost:5000/api/users")
+    setLoading(true);
+    setError(null);
+
+    fetch('http://localhost:5000/api/users')
       .then(res => res.json())
-      .then(data => {
-        console.log('Direct fetch result:', data);
-        setUsers(data);
-      })
+      .then(data => setUsers(data))
       .catch(err => {
-        console.error('Direct fetch error:', err);
         setError('Direct fetch failed');
-      });
+        console.error(err);
+      })
+      .finally(() => setLoading(false));
   };
 
   return (
     <div className="bg-white rounded-lg shadow-lg p-6 mb-8">
       <h2 className="text-2xl font-bold text-gray-800 mb-6">API Testing Dashboard</h2>
-      
+
       {/* API Status */}
-      <div className="mb-6">
-        <div className="flex items-center space-x-2">
-          <span className="text-sm font-medium text-gray-700">API Status:</span>
-          <span className={`px-2 py-1 rounded text-xs font-medium ${
-            apiStatus === 'connected' 
-              ? 'bg-green-100 text-green-800' 
+      <div className="mb-6 flex items-center space-x-2">
+        <span className="text-sm font-medium text-gray-700">API Status:</span>
+        <span
+          className={`px-2 py-1 rounded text-xs font-medium ${
+            apiStatus === 'connected'
+              ? 'bg-green-100 text-green-800'
               : apiStatus === 'disconnected'
               ? 'bg-red-100 text-red-800'
               : 'bg-yellow-100 text-yellow-800'
-          }`}>
-            {apiStatus === 'connected' ? 'Connected' : 
-             apiStatus === 'disconnected' ? 'Disconnected' : 'Checking...'}
-          </span>
-        </div>
+          }`}
+        >
+          {apiStatus === 'connected'
+            ? 'Connected'
+            : apiStatus === 'disconnected'
+            ? 'Disconnected'
+            : 'Checking...'}
+        </span>
       </div>
 
-      {/* API Test Buttons */}
+      {/* API Buttons */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
         <button
           onClick={fetchUsersWithService}
@@ -106,7 +110,7 @@ const ApiDemo = () => {
         >
           {loading ? 'Loading...' : 'Fetch Users (Axios)'}
         </button>
-        
+
         <button
           onClick={fetchUsersWithFetch}
           disabled={loading}
@@ -114,7 +118,7 @@ const ApiDemo = () => {
         >
           {loading ? 'Loading...' : 'Fetch Users (Fetch)'}
         </button>
-        
+
         <button
           onClick={testDirectFetch}
           disabled={loading}
@@ -124,19 +128,19 @@ const ApiDemo = () => {
         </button>
       </div>
 
-      {/* Error Display */}
+      {/* Error Message */}
       {error && (
         <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
           {error}
         </div>
       )}
 
-      {/* Users Display */}
+      {/* Users List */}
       {users.length > 0 && (
         <div>
           <h3 className="text-lg font-semibold text-gray-800 mb-3">Users Data:</h3>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {users.map((user) => (
+            {users.map(user => (
               <div key={user.id} className="border border-gray-200 rounded-lg p-4">
                 <h4 className="font-semibold text-gray-800">{user.name}</h4>
                 <p className="text-gray-600 text-sm">{user.email}</p>

@@ -1,93 +1,67 @@
 const express = require('express');
+const mongoose = require('mongoose');
 const Component = require('../models/ComponentModel');
 
 const router = express.Router();
 
-// Default component data
-const defaultComponents = {
-  header: {
-    title: 'Welcome to Dashboard',
-    imageUrl: ''
-  },
-  navbar: {
-    links: [
-      { label: 'Home', url: '/' },
-      { label: 'About', url: '/about' },
-      { label: 'Contact', url: '/contact' }
-    ]
-  },
-  footer: {
-    email: 'contact@example.com',
-    phone: '+1 (555) 123-4567',
-    address: '123 Main St, City, State 12345'
-  }
+const DEFAULT_COMPONENTS = {
+  header: { title: 'Welcome to Dashboard', imageUrl: '' },
+  navbar: { links: [{ label: 'Home', url: '/' }, { label: 'About', url: '/about' }, { label: 'Contact', url: '/contact' }] },
+  footer: { email: 'contact@example.com', phone: '+1 (555) 123-4567', address: '123 Main St, City, State 12345' },
 };
 
-// In-memory storage fallback
-let inMemoryData = { ...defaultComponents };
+let inMemoryStore = { ...DEFAULT_COMPONENTS }; // in-memory fallback
 
-// GET /api/components
+const isDbConnected = () => mongoose.connection && mongoose.connection.readyState === 1; // check db connection
+
+// get all components
 router.get('/', async (req, res) => {
   try {
-    if (process.env.MONGO_URL) {
-      // Use MongoDB
-      let component = await Component.findOne();
-      if (!component) {
-        component = new Component(defaultComponents);
-        await component.save();
-      }
-      res.json(component);
-    } else {
-      // Use in-memory storage
-      res.json(inMemoryData);
+    if (isDbConnected()) {
+      let component = await Component.findOne().lean();
+      if (!component) component = await Component.create(DEFAULT_COMPONENTS);
+      return res.json(component);
     }
-  } catch (error) {
-    console.error('Error fetching components:', error);
+    res.json(inMemoryStore);
+  } catch (err) {
+    console.error('GET /api/components error:', err);
     res.status(500).json({ error: 'Failed to fetch components' });
   }
 });
 
-// GET /api/users - Additional endpoint for testing
-router.get('/users', async (req, res) => {
-  try {
-    const users = [
-      { id: 1, name: 'John Doe', email: 'john@example.com' },
-      { id: 2, name: 'Jane Smith', email: 'jane@example.com' },
-      { id: 3, name: 'Bob Johnson', email: 'bob@example.com' }
-    ];
-    res.json(users);
-  } catch (error) {
-    console.error('Error fetching users:', error);
-    res.status(500).json({ error: 'Failed to fetch users' });
-  }
-});
-
-// POST /api/components
+// save or update components
 router.post('/', async (req, res) => {
   try {
-    const componentData = req.body;
-    
-    if (process.env.MONGO_URL) {
-      // Use MongoDB
+    const data = req.body;
+    if (!data || typeof data !== 'object') return res.status(400).json({ error: 'Invalid component data' });
+
+    if (isDbConnected()) {
       let component = await Component.findOne();
       if (component) {
-        Object.assign(component, componentData);
+        Object.assign(component, data);
         await component.save();
       } else {
-        component = new Component(componentData);
-        await component.save();
+        component = await Component.create(data);
       }
-      res.json(component);
-    } else {
-      // Use in-memory storage
-      inMemoryData = { ...inMemoryData, ...componentData };
-      res.json(inMemoryData);
+      return res.json(component);
     }
-  } catch (error) {
-    console.error('Error saving components:', error);
+
+    inMemoryStore = { ...inMemoryStore, ...data };
+    res.json(inMemoryStore);
+  } catch (err) {
+    console.error('POST /api/components error:', err);
     res.status(500).json({ error: 'Failed to save components' });
   }
 });
 
-module.exports = router;
+// test users endpoint
+router.get('/test-users', (req, res) => {
+  const users = [
+    { id: 1, name: 'John Doe', email: 'john@example.com' },
+    { id: 2, name: 'Jane Smith', email: 'jane@example.com' },
+    { id: 3, name: 'Bob Johnson', email: 'bob@example.com' },
+  ];
+  res.json(users);
+});
 
+module.exports = router;
