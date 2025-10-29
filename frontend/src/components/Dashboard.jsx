@@ -391,14 +391,6 @@ const Dashboard = () => {
             </div>
           )}
 
-          {/* localStorage indicator */}
-          <div className="mb-6 flex items-center gap-2 text-sm text-gray-600 bg-blue-50 border border-blue-200 rounded-lg px-4 py-2">
-            <svg className="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-            </svg>
-            <span>All changes are automatically saved to <strong>localStorage</strong> and persist after page refresh.</span>
-          </div>
-
           {/* Tabs */}
           <div className="flex space-x-1 mb-8">
             {tabs.map(tab => (
