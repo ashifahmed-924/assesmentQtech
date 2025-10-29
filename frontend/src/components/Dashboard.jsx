@@ -1,4 +1,4 @@
-import React, { useState, useCallback, memo, useMemo } from 'react';
+import React, { useState, useCallback, memo, useMemo, useRef, useEffect } from 'react';
 import { useComponents } from '../context/ComponentsContext';
 
 /*
@@ -58,8 +58,80 @@ const LinkRow = memo(function LinkRow({ link, index, updateNavbarLink }) {
 });
 
 /* HeaderEditor: memoized. Receives minimal props and stable handlers from parent */
-const HeaderEditor = memo(function HeaderEditor({ header, updateHeader, handleImageUpload }) {
+const HeaderEditor = memo(function HeaderEditor({ header, updateHeader, handleImageUpload, imageUploadStatus }) {
   const handleTitleChange = useCallback((e) => updateHeader({ title: e.target.value }), [updateHeader]);
+  const [previewUrl, setPreviewUrl] = useState(null);
+  const [selectedFile, setSelectedFile] = useState(null);
+  const [isPendingUpload, setIsPendingUpload] = useState(false);
+  const fileInputRef = useRef(null);
+
+  // Clear preview when image is set from context (e.g., loaded from localStorage)
+  useEffect(() => {
+    if (header.imageUrl && !header.imageUrl.startsWith('data:')) {
+      setPreviewUrl(null); // Clear local preview when cloud URL is set
+      setSelectedFile(null);
+      setIsPendingUpload(false);
+    }
+  }, [header.imageUrl]);
+
+  const handleFileSelect = useCallback((e) => {
+    const file = e.target.files?.[0];
+    if (!file) {
+      setPreviewUrl(null);
+      setSelectedFile(null);
+      setIsPendingUpload(false);
+      return;
+    }
+
+    // Show preview immediately, but don't upload yet
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      setPreviewUrl(e.target.result);
+      setSelectedFile(file);
+      setIsPendingUpload(true);
+    };
+    reader.readAsDataURL(file);
+  }, []);
+
+  const handleConfirmUpload = useCallback(() => {
+    if (!selectedFile) return;
+    
+    // Create a synthetic event for the upload handler
+    const syntheticEvent = {
+      target: {
+        files: [selectedFile]
+      }
+    };
+    
+    setIsPendingUpload(false);
+    handleImageUpload(syntheticEvent);
+  }, [selectedFile, handleImageUpload]);
+
+  // Clear pending state when upload completes (success or failure)
+  useEffect(() => {
+    if (imageUploadStatus && (imageUploadStatus.includes('successfully') || imageUploadStatus.includes('failed'))) {
+      setIsPendingUpload(false);
+    }
+  }, [imageUploadStatus]);
+
+  const handleCancelUpload = useCallback(() => {
+    setPreviewUrl(null);
+    setSelectedFile(null);
+    setIsPendingUpload(false);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  }, []);
+
+  const handleRemoveImage = useCallback(() => {
+    setPreviewUrl(null);
+    setSelectedFile(null);
+    setIsPendingUpload(false);
+    updateHeader({ imageUrl: '' });
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  }, [updateHeader]);
 
   return (
     <div className="space-y-6">
@@ -78,18 +150,75 @@ const HeaderEditor = memo(function HeaderEditor({ header, updateHeader, handleIm
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-2">Header Image</label>
         <input
+          ref={fileInputRef}
           type="file"
           accept="image/*"
-          onChange={handleImageUpload}
-          className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+          onChange={handleFileSelect}
+          className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 mb-2"
         />
-        {header.imageUrl && (
-          <div className="mt-2">
-            <img
-              src={header.imageUrl}
-              alt="Preview"
-              className="max-w-xs max-h-32 object-contain rounded border"
-            />
+        
+        {/* Preview before upload */}
+        {(previewUrl || header.imageUrl) && (
+          <div className="mt-4 space-y-3">
+            <div className="relative inline-block">
+              <div className="relative">
+                <img
+                  src={previewUrl || header.imageUrl}
+                  alt="Preview"
+                  className="max-w-xs max-h-48 object-contain rounded-lg border-2 border-gray-300 shadow-md"
+                />
+                {isPendingUpload && (
+                  <div className="absolute top-0 right-0 bg-yellow-500 text-white text-xs px-2 py-1 rounded-bl-lg">
+                    Pending Upload
+                  </div>
+                )}
+              </div>
+              
+              {imageUploadStatus && (
+                <div className={`mt-2 text-sm font-medium ${
+                  imageUploadStatus === 'Uploading...' ? 'text-blue-600' :
+                  imageUploadStatus === 'Uploaded successfully' ? 'text-green-600' :
+                  'text-red-600'
+                }`}>
+                  {imageUploadStatus}
+                </div>
+              )}
+
+              {/* Action buttons */}
+              <div className="mt-3 flex gap-2">
+                {isPendingUpload ? (
+                  <>
+                    <button
+                      onClick={handleConfirmUpload}
+                      disabled={!!imageUploadStatus && imageUploadStatus === 'Uploading...'}
+                      className="px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700 transition-colors text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      {imageUploadStatus === 'Uploading...' ? 'Uploading...' : 'Confirm Upload'}
+                    </button>
+                    <button
+                      onClick={handleCancelUpload}
+                      disabled={!!imageUploadStatus && imageUploadStatus === 'Uploading...'}
+                      className="px-4 py-2 bg-gray-600 text-white rounded hover:bg-gray-700 transition-colors text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      Cancel
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    onClick={handleRemoveImage}
+                    className="px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700 transition-colors text-sm font-medium"
+                  >
+                    Remove Image
+                  </button>
+                )}
+              </div>
+            </div>
+            <p className="text-xs text-gray-500">
+              {isPendingUpload 
+                ? 'Preview shown above. Click "Confirm Upload" to upload the image, or "Cancel" to select a different image.'
+                : 'Image has been saved to your dashboard.'
+              }
+            </p>
           </div>
         )}
       </div>
@@ -156,6 +285,7 @@ const Dashboard = () => {
   const { components, updateHeader, updateNavbar, updateFooter, updateNavbarLink, error } = useComponents();
   const [activeTab, setActiveTab] = useState('header');
   const [saveStatus, setSaveStatus] = useState('');
+  const [imageUploadStatus, setImageUploadStatus] = useState(null);
 
   // Manual save function
   const handleManualSave = useCallback(async () => {
@@ -210,17 +340,22 @@ const Dashboard = () => {
     const file = event.target.files?.[0];
     if (!file) return;
 
-    // show data URL immediately for quick feedback
-    const reader = new FileReader();
-    reader.onload = (e) => updateHeader({ imageUrl: e.target.result });
-    reader.readAsDataURL(file);
+    // Show upload status
+    setImageUploadStatus('Uploading...');
 
     try {
       const imageUrl = await uploadToCloudinary(file);
       updateHeader({ imageUrl });
+      setImageUploadStatus('Uploaded successfully');
+      setTimeout(() => setImageUploadStatus(null), 3000);
     } catch (err) {
       console.error('Upload failed:', err);
-      // optionally notify user via UI toast rather than alert
+      setImageUploadStatus('Upload failed. Using local preview.');
+      // Still show local preview even if upload fails
+      const reader = new FileReader();
+      reader.onload = (e) => updateHeader({ imageUrl: e.target.result });
+      reader.readAsDataURL(file);
+      setTimeout(() => setImageUploadStatus(null), 5000);
     }
   }, [uploadToCloudinary, updateHeader]);
 
@@ -237,7 +372,7 @@ const Dashboard = () => {
         <div className="max-w-4xl mx-auto">
           <h1 className="text-3xl font-bold text-gray-800 mb-4">Dashboard</h1>
           <p className="text-gray-600 mb-8">
-            Changes are automatically saved to localStorage and synced to the server after 1 second of inactivity.
+            Changes are automatically saved to <span className="font-semibold text-blue-600">localStorage</span> and synced to the server after 1 second of inactivity.
           </p>
 
           {error && (
@@ -255,6 +390,14 @@ const Dashboard = () => {
               {saveStatus}
             </div>
           )}
+
+          {/* localStorage indicator */}
+          <div className="mb-6 flex items-center gap-2 text-sm text-gray-600 bg-blue-50 border border-blue-200 rounded-lg px-4 py-2">
+            <svg className="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+            </svg>
+            <span>All changes are automatically saved to <strong>localStorage</strong> and persist after page refresh.</span>
+          </div>
 
           {/* Tabs */}
           <div className="flex space-x-1 mb-8">
@@ -276,7 +419,12 @@ const Dashboard = () => {
           {/* Tab Content */}
           <div className="bg-white rounded-lg shadow-lg p-8">
             {activeTab === 'header' && (
-              <HeaderEditor header={components.header} updateHeader={updateHeader} handleImageUpload={handleImageUpload} />
+              <HeaderEditor 
+                header={components.header} 
+                updateHeader={updateHeader} 
+                handleImageUpload={handleImageUpload}
+                imageUploadStatus={imageUploadStatus}
+              />
             )}
             {activeTab === 'navbar' && (
               <NavbarEditor navbar={components.navbar} updateNavbarLink={updateNavbarLink} />
