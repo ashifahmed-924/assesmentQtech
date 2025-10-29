@@ -5,7 +5,6 @@ import Header from './components/Header';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import Dashboard from './components/Dashboard';
-import { fetchUsers } from './services/apiService';
 
 const HomePage = () => {
   return (
@@ -54,23 +53,6 @@ const HomePage = () => {
               >
                 Go to Dashboard
               </a>
-              <button
-                onClick={() => {
-                  fetch("http://localhost:5000/api/users")
-                    .then(res => res.json())
-                    .then(data => {
-                      console.log('API Test Result:', data);
-                      alert(`API Test Successful! Found ${data.length} users. Check console for details.`);
-                    })
-                    .catch(err => {
-                      console.error('API Test Error:', err);
-                      alert('API Test Failed! Check console for details.');
-                    });
-                }}
-                className="inline-block bg-green-600 text-white px-8 py-3 rounded-lg font-medium hover:bg-green-700 transition-colors"
-              >
-                Test API Call
-              </button>
             </div>
           </div>
         </div>

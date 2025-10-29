@@ -1,6 +1,5 @@
 import React, { useState, useCallback, memo, useMemo } from 'react';
 import { useComponents } from '../context/ComponentsContext';
-import ApiDemo from './ApiDemo';
 
 /*
   Final corrected Dashboard component:
@@ -230,7 +229,6 @@ const Dashboard = () => {
     { id: 'header', label: 'Header' },
     { id: 'navbar', label: 'Navigation' },
     { id: 'footer', label: 'Footer' },
-    { id: 'api', label: 'API Demo' },
   ]), []);
 
   return (
@@ -286,7 +284,6 @@ const Dashboard = () => {
             {activeTab === 'footer' && (
               <FooterEditor footer={components.footer} updateFooter={updateFooter} />
             )}
-            {activeTab === 'api' && <ApiDemo />}
           </div>
 
           {/* Actions */}
